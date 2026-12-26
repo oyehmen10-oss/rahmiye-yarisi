@@ -1,0 +1,11 @@
+# kendiliğinden oluşan hesap dosyaları
+onbellek/
+node_modules/
+__pycache__/
+# yerel ayar
+.claude/
+.env*
+# gerçek fotoğraf içeren karşılaştırmalar
+ekran/38-cadde-evleri-1.jpg
+ekran/39-cadde-evleri-2.jpg
+ekran/mahalle_son.jpg

@@ -1,0 +1,19 @@
+// Ağaçların yerleri: elle konanlar + bahçelere serpilenler + uzak ovadaki tarla kenarları
+import { enYakin } from './yol.js';
+import { rastgele } from './geo.js';
+import { ALAN, AVLU, alanUz } from './sokak.js';
+import { AGACYERI } from './agacyeri.js';
+const fr = (v) => v - Math.floor(v); const karma = (x, y) => { let a = fr(x * .1031), b = fr(y * .1031), c = fr(x * .1031); const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return fr((a + b) * c); }; // malzeme.js'teki karma_ ile aynı
+const kutu = (P) => [Math.min(...P.map((q) => q[0])), Math.max(...P.map((q) => q[0])), Math.min(...P.map((q) => q[1])), Math.max(...P.map((q) => q[1]))];
+/** EL: { tür: [[x,z,ölçek,dönüş]] } elle konan ağaçlar; KAPALI: ağaç serpilmeyecek dörtgenler */
+export function agacDagit(engel, EL, KAPALI = [], evUst = null) {
+  const r = rastgele(97), yakin = {}; const koy = (t, x, z, s, d = r() * 6.28) => (yakin[t] ??= []).push([x, z, s, d, -.05]); for (const [t, L] of Object.entries(EL)) for (const q of L) koy(t, q[0], q[1], q[2] ?? 1, q[3]);
+  const E = engel.map((P) => [P, kutu(P)]); const dolu = Object.values(EL).flat().map((q) => [q[0], q[1]]); const uygun = (x, z, R) => { const q = enYakin(x, z); if (q.e < (q.yol?.tur === 'izmit' ? 4.6 : 1.6) + R * .62) return false; for (const [P, k] of E) { if (x < k[0] - R || x > k[1] + R || z < k[2] - R || z > k[3] + R) continue; if (alanUz(P, x, z, R + 1) > -R * .8) return false; } for (const A of ALAN) if (A.t === 0 && alanUz(A.P, x, z, 3) > -1) return false; for (const A of AVLU) if (alanUz(A.P, x, z, 2) > -.8) return false; for (const P of KAPALI) if (alanUz(P, x, z, 1) > 0) return false; return true; };
+  // köy içi: yerler ve taç genişliği uydudan (agacyeri.js). Sığmazsa biraz küçültülür, yine sığmazsa dikilmez
+  const TR = [[3.3, [['u1', 4.2, .45], ['u2', 3.8, .38], ['ceviz', 4.2, .17]]], [2.3, [['u2', 3.8, .22], ['meyve', 2.2, .52], ['incir', 2.4, .26]]], [0, [['meyve1', 1.7, .7], ['cali', 1.1, .3]]]];
+  for (let i = 0; i + 2 < AGACYERI.length; i += 3) { const x = AGACYERI[i], z = AGACYERI[i + 1], R0 = AGACYERI[i + 2]; if (Math.hypot(x, z + 10) < 47) continue; for (const c of [1, .78, .6]) { const R = R0 * c; if (R < 1) break; if (!uygun(x, z, R) || (evUst && evUst(x, z, R * .55))) continue; if (dolu.some((q) => Math.hypot(q[0] - x, q[1] - z) < Math.max(1.6, R * .95))) break; let k = r(); const L = TR.find((q) => R >= q[0])[1]; let t = L[0]; for (const q of L) { if ((k -= q[2]) < 0) { t = q; break; } } koy(t[0], x, z, Math.max(.6, Math.min(1.3, R / t[1]))); break; } }
+  // uzak ova: parsel kenarlarında sıra sıra, arada küçük koru
+  const uzak1 = [], uzak2 = []; const dis = (x, z) => x < -146 || x > 578 || z < -194 || z > 386; const ek = (x, z, s) => { const d = Math.hypot(x - 160, z - 90); if (!dis(x, z) || d > 1900) return; if (enYakin(x, z).e < 9) return; (r() < .5 ? uzak1 : uzak2).push([x, z, s * (d > 900 ? 1.15 : 1), 0, -.2]); };
+  const dn = (px, py) => [(.83 * px + .56 * py) / 1.0025, (-.56 * px + .83 * py) / 1.0025]; const m0 = [.83 * 160 - .56 * 90, .56 * 160 + .83 * 90]; for (let sr = Math.floor((m0[1] - 1900) / 58); sr * 58 < m0[1] + 1900; sr++) { const kay = 41 * karma(sr, 3); for (let sx = Math.floor((m0[0] - 1900) / 96); sx * 96 < m0[0] + 1900; sx++) { const bx = sx * 96 - kay, by = sr * 58; const orta = dn(bx + 48, by + 29), d = Math.hypot(orta[0] - 160, orta[1] - 90); if (d > 1900) continue; const sey = d > 1000 ? .5 : 1; if (r() < .62) for (let t = r() * 12; t < 96; t += r.ar(7, 26) / sey) ek(...dn(bx + t, by + r.n(1.2)), r.ar(.6, 1.15)); if (r() < .40) for (let t = r() * 12; t < 58; t += r.ar(7, 24) / sey) ek(...dn(bx + r.n(1.2), by + t), r.ar(.6, 1.15)); if (r() < .13) for (let i = 0; i < 16 * sey; i++) ek(...dn(bx + r.ar(6, 90), by + r.ar(6, 52)), r.ar(.7, 1.2)); } }
+  return { yakin, uzak1, uzak2 };
+}
